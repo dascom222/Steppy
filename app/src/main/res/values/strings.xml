@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Steppy</string>
+    <string name="game_title">Steppy</string>
+    <string name="play_button">ИГРАТЬ</string>
+    <string name="score_text">Счет: 0</string>
+</resources>

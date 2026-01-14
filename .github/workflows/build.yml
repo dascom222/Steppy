@@ -1,0 +1,94 @@
+name: 🎮 Build Game APK
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    
+    steps:
+    - name: 📥 Checkout code
+      uses: actions/checkout@v4
+      
+    - name: ☕ Setup Java 17
+      uses: actions/setup-java@v4
+      with:
+        java-version: '17'
+        distribution: 'temurin'
+        
+    - name: ⚙️ Make gradlew executable
+      run: chmod +x ./gradlew
+      
+    - name: 🛠️ Fix common issues
+      run: |
+        echo "=== Fixing common issues ==="
+        
+        # Ensure gradle wrapper exists
+        if [ ! -f gradle/wrapper/gradle-wrapper.jar ]; then
+          echo "Creating gradle wrapper..."
+          mkdir -p gradle/wrapper
+          wget -q https://github.com/gradle/gradle/raw/master/gradle/wrapper/gradle-wrapper.jar -O gradle/wrapper/gradle-wrapper.jar || true
+        fi
+        
+        # Ensure gradle.properties
+        if [ ! -f gradle.properties ]; then
+          echo "Creating gradle.properties..."
+          echo "org.gradle.jvmargs=-Xmx4g" > gradle.properties
+        fi
+        
+    - name: 🏗️ Build APK
+      id: build
+      run: |
+        echo "=== Building Game APK ==="
+        ./gradlew assembleDebug --stacktrace --no-daemon
+        
+    - name: 📦 Upload APK
+      if: success()
+      uses: actions/upload-artifact@v4
+      with:
+        name: Steppy-Game
+        path: app/build/outputs/apk/debug/*.apk
+        retention-days: 30
+        
+    - name: 🚀 Create Release
+      if: success()
+      uses: softprops/action-gh-release@v1
+      with:
+        files: app/build/outputs/apk/debug/*.apk
+        tag_name: v1.0.$(date +%s)
+        name: Steppy v1.0
+        body: |
+          🎮 Steppy
+          
+          создай приложение для андроид шагомер
+          
+          ### 📱 Как установить:
+          1. Скачайте APK файл
+          2. На Android разрешите установку из неизвестных источников
+          3. Установите и играйте!
+          
+          ### 🔧 Сборка информации:
+          Собрано автоматически с помощью AI Game Builder
+        draft: false
+        prerelease: false
+      env:
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        
+    - name: 📊 Build Report
+      if: always()
+      run: |
+        echo "## 🏗️ Build Report" >> $GITHUB_STEP_SUMMARY
+        echo "" >> $GITHUB_STEP_SUMMARY
+        if [ -f "app/build/outputs/apk/debug/app-debug.apk" ]; then
+          echo "✅ **BUILD SUCCESS!**" >> $GITHUB_STEP_SUMMARY
+          echo "APK успешно создан!" >> $GITHUB_STEP_SUMMARY
+          APK_SIZE=$(du -h "app/build/outputs/apk/debug/app-debug.apk" | cut -f1)
+          echo "Размер APK: $APK_SIZE" >> $GITHUB_STEP_SUMMARY
+        else
+          echo "❌ **BUILD FAILED**" >> $GITHUB_STEP_SUMMARY
+          echo "APK не найден. Проверьте логи выше." >> $GITHUB_STEP_SUMMARY
+        fi
